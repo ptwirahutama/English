@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>English Adventure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body id="app-bg" class="flex flex-col items-center justify-center min-h-screen bg-emerald-800 text-white p-6 font-sans transition-colors duration-500">
+
+  <div id="app-card" class="max-w-md w-full bg-emerald-950 border-emerald-500 rounded-3xl p-8 shadow-2xl text-center border-4 transition-colors duration-500">
+    <div class="flex justify-between items-center text-xs uppercase tracking-wider text-white/70 mb-2">
+      <span id="category-label">Vocabulary: Forest Animal</span>
+      <span id="stage-label">Stage 1 / 4</span>
+    </div>
+
+    <h1 class="text-2xl font-bold mb-4">English Adventure</h1>
+
+    <div class="relative h-56 bg-black/30 rounded-2xl flex items-center justify-center overflow-hidden mb-6 border-2 border-white/10">
+      <div id="visual-box" class="text-6xl animate-pulse">🌳 🌿 🌳</div>
+    </div>
+
+    <div class="mb-6 min-h-[4.5rem] flex flex-col items-center justify-center gap-2">
+      <p id="feedback-text" class="text-lg font-medium leading-snug"></p>
+      <button
+        id="listen-btn"
+        class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1 rounded-full transition"
+      >
+        🔊 Listen Again
+      </button>
+    </div>
+
+    <button
+      id="speak-btn"
+      class="w-full py-4 rounded-xl font-bold text-lg bg-amber-500 hover:bg-amber-400 text-black shadow-lg transition-all"
+    >
+      🎤 Speak: "Bear"
+    </button>
+
+    <button
+      id="next-btn"
+      class="hidden w-full py-4 rounded-xl font-bold text-lg bg-emerald-500 hover:bg-emerald-400 text-black shadow-lg transition-all"
+    >
+      Next Stage ➡️
+    </button>
+  </div>
+
+  <script>
+    const SCENARIOS = [
+      {
+        category: 'Vocabulary: Forest Animal',
+        bgClass: 'bg-emerald-800',
+        cardClass: 'bg-emerald-950 border-emerald-500',
+        hiddenVisual: '🌳 🌿 🌳',
+        revealedVisual: '🐻',
+        promptText: 'Look! Something is hiding in the bushes. Can you say "Bear"?',
+        successText: 'Great job! It is a big brown bear!',
+        hintWord: 'Bear',
+        keywords: ['bear', 'beer', 'bare'],
+      },
+      {
+        category: 'Vocabulary: Jungle Friend',
+        bgClass: 'bg-teal-800',
+        cardClass: 'bg-teal-950 border-teal-500',
+        hiddenVisual: '🍌 🌴 🍌',
+        revealedVisual: '🐒',
+        promptText: 'Who loves eating yellow bananas? Say "Monkey"!',
+        successText: 'Awesome! The happy monkey is jumping!',
+        hintWord: 'Monkey',
+        keywords: ['monkey'],
+      },
+      {
+        category: 'Conversation: Greeting',
+        bgClass: 'bg-sky-800',
+        cardClass: 'bg-sky-950 border-sky-500',
+        hiddenVisual: '👋 🤖',
+        revealedVisual: '🤖💬',
+        promptText: 'Hi friend! My name is Robo. What is your name? Say "My name is..." or "Hello!"',
+        successText: 'Nice to meet you! Let us play together!',
+        hintWord: 'Hello / My name is...',
+        keywords: ['hello', 'hi', 'name', 'is', 'i am'],
+      },
+      {
+        category: 'Conversation: Feelings',
+        bgClass: 'bg-indigo-800',
+        cardClass: 'bg-indigo-950 border-indigo-500',
+        hiddenVisual: '☀️ 🦁',
+        revealedVisual: '🦁❤️',
+        promptText: 'Leo the Lion asks: "How are you today?" Answer with "I am happy!" or "I am good!"',
+        successText: 'Yay! I am glad you are feeling good today!',
+        hintWord: 'I am happy / I am good',
+        keywords: ['happy', 'good', 'great', 'fine', 'ok', 'okay'],
+      },
+    ];
+
+    let currentIndex = 0;
+    let isListening = false;
+    let currentFeedback = '';
+
+    const appBg = document.getElementById('app-bg');
+    const appCard = document.getElementById('app-card');
+    const categoryLabel = document.getElementById('category-label');
+    const stageLabel = document.getElementById('stage-label');
+    const visualBox = document.getElementById('visual-box');
+    const feedbackText = document.getElementById('feedback-text');
+    const listenBtn = document.getElementById('listen-btn');
+    const speakBtn = document.getElementById('speak-btn');
+    const nextBtn = document.getElementById('next-btn');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.toLowerCase();
+        isListening = false;
+        const scenario = SCENARIOS[currentIndex];
+        const isMatch = scenario.keywords.some((kw) => transcript.includes(kw));
+
+        if (isMatch) {
+          currentFeedback = scenario.successText;
+          feedbackText.textContent = currentFeedback;
+          visualBox.textContent = scenario.revealedVisual;
+          visualBox.className = 'text-7xl animate-bounce';
+          speakBtn.classList.add('hidden');
+          nextBtn.classList.remove('hidden');
+          nextBtn.textContent = currentIndex < SCENARIOS.length - 1 ? 'Next Stage ➡️' : 'Play Again 🔄';
+          speakText(currentFeedback);
+        } else {
+          currentFeedback = `I heard "${transcript}". Let's try saying "${scenario.hintWord}"!`;
+          feedbackText.textContent = currentFeedback;
+          resetSpeakButton();
+          speakText(currentFeedback);
+        }
+      };
+
+      recognition.onerror = () => {
+        isListening = false;
+        currentFeedback = 'Could not hear clearly. Tap the mic and try again!';
+        feedbackText.textContent = currentFeedback;
+        resetSpeakButton();
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        if (!speakBtn.classList.contains('hidden')) {
+          resetSpeakButton();
+        }
+      };
+    }
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.9;
+        utterance.pitch = 1.1;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function resetSpeakButton() {
+      const scenario = SCENARIOS[currentIndex];
+      speakBtn.disabled = false;
+      speakBtn.classList.remove('animate-pulse');
+      speakBtn.textContent = `🎤 Speak: "${scenario.hintWord}"`;
+    }
+
+    function loadScenario(index) {
+      const scenario = SCENARIOS[index];
+      appBg.className = `flex flex-col items-center justify-center min-h-screen ${scenario.bgClass} text-white p-6 font-sans transition-colors duration-500`;
+      appCard.className = `max-w-md w-full ${scenario.cardClass} rounded-3xl p-8 shadow-2xl text-center border-4 transition-colors duration-500`;
+      categoryLabel.textContent = scenario.category;
+      stageLabel.textContent = `Stage ${index + 1} / ${SCENARIOS.length}`;
+      visualBox.textContent = scenario.hiddenVisual;
+      visualBox.className = 'text-6xl animate-pulse';
+
+      currentFeedback = scenario.promptText;
+      feedbackText.textContent = currentFeedback;
+
+      speakBtn.classList.remove('hidden');
+      nextBtn.classList.add('hidden');
+      resetSpeakButton();
+    }
+
+    listenBtn.addEventListener('click', () => speakText(currentFeedback));
+
+    speakBtn.addEventListener('click', () => {
+      if (!recognition) {
+        feedbackText.textContent = 'Speech recognition is not supported in this browser. Please use Chrome or Edge.';
+        return;
+      }
+      try {
+        isListening = true;
+        speakBtn.disabled = true;
+        speakBtn.classList.add('animate-pulse');
+        speakBtn.textContent = '🎙️ Listening...';
+        feedbackText.textContent = `Listening... Say: "${SCENARIOS[currentIndex].hintWord}"`;
+        recognition.start();
+      } catch (e) {
+        isListening = false;
+        resetSpeakButton();
+      }
+    });
+
+    nextBtn.addEventListener('click', () => {
+      currentIndex = currentIndex < SCENARIOS.length - 1 ? currentIndex + 1 : 0;
+      loadScenario(currentIndex);
+    });
+
+    loadScenario(0);
+  </script>
+</body>
+</html>
