@@ -8,7 +8,21 @@
 </head>
 <body id="app-bg" class="flex flex-col items-center justify-center min-h-screen bg-emerald-800 text-white p-6 font-sans transition-colors duration-500">
 
-  <div id="app-card" class="max-w-md w-full bg-emerald-950 border-emerald-500 rounded-3xl p-8 shadow-2xl text-center border-4 transition-colors duration-500">
+  <!-- Layar Pembuka (untuk membuka izin autoplay suara di browser) -->
+  <div id="start-screen" class="max-w-md w-full bg-emerald-950 border-emerald-500 rounded-3xl p-8 shadow-2xl text-center border-4">
+    <div class="text-7xl mb-4 animate-bounce">🦁</div>
+    <h1 class="text-3xl font-bold mb-2">English Adventure</h1>
+    <p class="text-white/80 mb-8 text-sm">Siap bermain dan belajar bahasa Inggris hari ini?</p>
+    <button
+      id="start-btn"
+      class="w-full py-4 rounded-xl font-bold text-xl bg-amber-500 hover:bg-amber-400 text-black shadow-lg transition-all"
+    >
+      ▶️ Start Adventure!
+    </button>
+  </div>
+
+  <!-- Layar Permainan Utama -->
+  <div id="app-card" class="hidden max-w-md w-full bg-emerald-950 border-emerald-500 rounded-3xl p-8 shadow-2xl text-center border-4 transition-colors duration-500">
     <div class="flex justify-between items-center text-xs uppercase tracking-wider text-white/70 mb-2">
       <span id="category-label">Vocabulary: Forest Animal</span>
       <span id="stage-label">Stage 1 / 4</span>
@@ -26,7 +40,7 @@
         id="listen-btn"
         class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1 rounded-full transition"
       >
-        🔊 Listen Again
+        🔊 Repeat
       </button>
     </div>
 
@@ -53,7 +67,7 @@
         cardClass: 'bg-emerald-950 border-emerald-500',
         hiddenVisual: '🌳 🌿 🌳',
         revealedVisual: '🐻',
-        promptText: 'Look! Something is hiding in the bushes. Can you say "Bear"?',
+        promptText: 'Look! Something is hiding in the bushes. Can you say Bear?',
         successText: 'Great job! It is a big brown bear!',
         hintWord: 'Bear',
         keywords: ['bear', 'beer', 'bare'],
@@ -64,7 +78,7 @@
         cardClass: 'bg-teal-950 border-teal-500',
         hiddenVisual: '🍌 🌴 🍌',
         revealedVisual: '🐒',
-        promptText: 'Who loves eating yellow bananas? Say "Monkey"!',
+        promptText: 'Who loves eating yellow bananas? Say Monkey!',
         successText: 'Awesome! The happy monkey is jumping!',
         hintWord: 'Monkey',
         keywords: ['monkey'],
@@ -75,7 +89,7 @@
         cardClass: 'bg-sky-950 border-sky-500',
         hiddenVisual: '👋 🤖',
         revealedVisual: '🤖💬',
-        promptText: 'Hi friend! My name is Robo. What is your name? Say "My name is..." or "Hello!"',
+        promptText: 'Hi friend! My name is Robo. What is your name? Say Hello, or My name is...',
         successText: 'Nice to meet you! Let us play together!',
         hintWord: 'Hello / My name is...',
         keywords: ['hello', 'hi', 'name', 'is', 'i am'],
@@ -86,7 +100,7 @@
         cardClass: 'bg-indigo-950 border-indigo-500',
         hiddenVisual: '☀️ 🦁',
         revealedVisual: '🦁❤️',
-        promptText: 'Leo the Lion asks: "How are you today?" Answer with "I am happy!" or "I am good!"',
+        promptText: 'Leo the Lion asks: How are you today? Answer with I am happy, or I am good!',
         successText: 'Yay! I am glad you are feeling good today!',
         hintWord: 'I am happy / I am good',
         keywords: ['happy', 'good', 'great', 'fine', 'ok', 'okay'],
@@ -97,6 +111,8 @@
     let isListening = false;
     let currentFeedback = '';
 
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
     const appBg = document.getElementById('app-bg');
     const appCard = document.getElementById('app-card');
     const categoryLabel = document.getElementById('category-label');
@@ -109,6 +125,17 @@
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.9;
+        utterance.pitch = 1.1;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
 
     if (SpeechRecognition) {
       recognition = new SpeechRecognition();
@@ -132,7 +159,7 @@
           nextBtn.textContent = currentIndex < SCENARIOS.length - 1 ? 'Next Stage ➡️' : 'Play Again 🔄';
           speakText(currentFeedback);
         } else {
-          currentFeedback = `I heard "${transcript}". Let's try saying "${scenario.hintWord}"!`;
+          currentFeedback = `I heard ${transcript}. Let's try saying ${scenario.hintWord}!`;
           feedbackText.textContent = currentFeedback;
           resetSpeakButton();
           speakText(currentFeedback);
@@ -144,6 +171,7 @@
         currentFeedback = 'Could not hear clearly. Tap the mic and try again!';
         feedbackText.textContent = currentFeedback;
         resetSpeakButton();
+        speakText(currentFeedback);
       };
 
       recognition.onend = () => {
@@ -152,17 +180,6 @@
           resetSpeakButton();
         }
       };
-    }
-
-    function speakText(text) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'en-US';
-        utterance.rate = 0.9;
-        utterance.pitch = 1.1;
-        window.speechSynthesis.speak(utterance);
-      }
     }
 
     function resetSpeakButton() {
@@ -187,7 +204,16 @@
       speakBtn.classList.remove('hidden');
       nextBtn.classList.add('hidden');
       resetSpeakButton();
+
+      // Langsung otomatis mengucapkan soal/instruksi
+      speakText(currentFeedback);
     }
+
+    startBtn.addEventListener('click', () => {
+      startScreen.classList.add('hidden');
+      appCard.classList.remove('hidden');
+      loadScenario(0);
+    });
 
     listenBtn.addEventListener('click', () => speakText(currentFeedback));
 
@@ -195,6 +221,10 @@
       if (!recognition) {
         feedbackText.textContent = 'Speech recognition is not supported in this browser. Please use Chrome or Edge.';
         return;
+      }
+      // Hentikan suara aplikasi dulu agar mikrofon tidak menangkap suara sendiri
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
       try {
         isListening = true;
@@ -213,8 +243,6 @@
       currentIndex = currentIndex < SCENARIOS.length - 1 ? currentIndex + 1 : 0;
       loadScenario(currentIndex);
     });
-
-    loadScenario(0);
   </script>
 </body>
 </html>
