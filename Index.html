@@ -2,291 +2,936 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
   <title>English Adventure — Interactive Kids Game</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --game-bg: #065f46;
+      --game-card-bg: #022c22;
+      --game-card-border: #10b981;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #020617;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      color: inherit;
+      background: none;
+      transition: transform 0.14s ease, filter 0.14s ease, background-color 0.2s ease, opacity 0.2s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.96); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    input { font-family: inherit; user-select: text; -webkit-user-select: text; }
+
+    .hidden { display: none !important; }
+
+    /* Animations */
     @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px); }
+      0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-8px); }
     }
     @keyframes popIn {
-      0% { transform: scale(0.6); opacity: 0; }
+      0% { transform: scale(0.55); opacity: 0; }
       75% { transform: scale(1.08); opacity: 1; }
       100% { transform: scale(1); opacity: 1; }
     }
     @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-      70% { box-shadow: 0 0 0 20px rgba(245, 158, 11, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+      0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+      70% { box-shadow: 0 0 0 18px rgba(251, 191, 36, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
     }
-    .animate-float { animation: floatSlow 3s ease-in-out infinite; }
-    .animate-pop { animation: popIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    .mic-listening { animation: pulseRing 1.4s infinite; }
+    @keyframes pingDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(1.35); }
+    }
+    .anim-float { animation: floatSlow 3s ease-in-out infinite; }
+    .anim-pop { animation: popIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .mic-listening { animation: pulseRing 1.3s infinite; background: #fde047 !important; }
+
+    /* ==================== 1. SPLASH SCREEN ==================== */
+    #screen-splash {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      background: radial-gradient(circle at top, #312e81 0%, #0f172a 55%, #020617 100%);
+    }
+
+    .splash-card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 28px;
+      padding: clamp(22px, 4vh, 36px) clamp(20px, 5vw, 32px);
+      text-align: center;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+    }
+
+    .splash-emoji { font-size: clamp(3.4rem, 11vh, 5rem); margin-bottom: 10px; line-height: 1.1; }
+    .splash-title { font-size: clamp(1.6rem, 4.5vh, 2.1rem); font-weight: 900; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .splash-sub { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 18px; line-height: 1.4; }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fcd34d;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fbbf24;
+      animation: pingDot 1.3s infinite;
+    }
+    .sync-dot.ready { background: #34d399; animation: none; }
+
+    .btn-primary-lg {
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 18px;
+      font-size: clamp(1.05rem, 2.8vh, 1.25rem);
+      font-weight: 900;
+      background: #fbbf24;
+      color: #020617;
+      box-shadow: 0 12px 24px rgba(251, 191, 36, 0.28);
+    }
+    .btn-primary-lg:hover { background: #fcd34d; }
+
+    .splash-link {
+      margin-top: 14px;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      text-decoration: underline;
+      padding: 6px 10px;
+    }
+    .splash-link:hover { color: #ffffff; }
+
+    /* ==================== 2. HOME HUB ==================== */
+    #screen-home {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
+    }
+
+    .home-header {
+      flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.94);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) 10px calc(14px + var(--safe-left));
+    }
+
+    .home-header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .profile-box { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .avatar-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: #fbbf24;
+      color: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+    .profile-name { font-size: 0.98rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .profile-sub { font-size: 0.74rem; color: #94a3b8; }
+
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .star-chip {
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fcd34d;
+      padding: 6px 11px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+    .home-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px calc(14px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+
+    .home-content {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Quick Play Banners */
+    .banner-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 600px) {
+      .banner-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .banner-card {
+      text-align: left;
+      padding: 16px 18px;
+      border-radius: 22px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+    }
+    .banner-daily {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      color: #020617;
+    }
+    .banner-practice {
+      background: linear-gradient(135deg, #c026d3 0%, #6d28d9 100%);
+      color: #ffffff;
+    }
+    .banner-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .banner-tag {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.16);
+    }
+    .banner-practice .banner-tag { background: rgba(255, 255, 255, 0.2); }
+    .banner-icon { font-size: 1.7rem; }
+    .banner-title { font-size: 1.15rem; font-weight: 900; margin-bottom: 3px; }
+    .banner-desc { font-size: 0.8rem; opacity: 0.86; font-weight: 500; }
+
+    /* Level Filter */
+    .level-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .level-bar::-webkit-scrollbar { display: none; }
+    .level-label { font-size: 0.76rem; color: #94a3b8; font-weight: 700; flex-shrink: 0; }
+    .level-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      flex-shrink: 0;
+    }
+    .level-pill.active { background: #fbbf24; color: #020617; }
+
+    /* Category Grid */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .section-head h3 { font-size: 1.05rem; font-weight: 900; }
+    .cloud-label { font-size: 0.74rem; color: #94a3b8; font-weight: 600; }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+    }
+    @media (min-width: 640px) {
+      .category-grid { grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    }
+    @media (min-width: 960px) {
+      .category-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    }
+
+    .cat-card {
+      text-align: left;
+      padding: 14px;
+      border-radius: 20px;
+      border: 1.5px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 122px;
+    }
+    .cat-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .cat-emoji { font-size: 1.9rem; line-height: 1; }
+    .cat-count { font-size: 0.72rem; font-weight: 800; color: rgba(255, 255, 255, 0.8); }
+    .cat-done-badge {
+      font-size: 0.62rem;
+      font-weight: 900;
+      background: #34d399;
+      color: #020617;
+      padding: 3px 7px;
+      border-radius: 999px;
+    }
+    .cat-name { font-size: 0.88rem; font-weight: 800; margin: 10px 0 8px; line-height: 1.25; }
+    .cat-bar-bg { width: 100%; height: 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+    .cat-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+
+    /* ==================== 3. FULL-SCREEN GAMEPLAY ==================== */
+    #screen-game {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--game-bg);
+      transition: background-color 0.45s ease;
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      overflow: hidden;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 1080px;
+      height: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .game-topbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .top-pill-btn {
+      padding: 8px 13px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.32);
+      font-size: 0.82rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .top-pill-btn:hover { background: rgba(0, 0, 0, 0.48); }
+
+    .game-cat-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 6px 13px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 48vw;
+    }
+
+    .top-right-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .stage-counter-pill {
+      padding: 7px 11px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.32);
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .game-progress-track {
+      flex-shrink: 0;
+      width: 100%;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .game-progress-fill {
+      height: 100%;
+      background: #fbbf24;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Game Arena: fills remaining height 100% with ZERO scroll */
+    .game-arena {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-card {
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      max-height: 700px;
+      background: var(--game-card-bg);
+      border: 4px solid var(--game-card-border);
+      border-radius: 28px;
+      padding: clamp(14px, 2.4vh, 24px);
+      box-shadow: 0 22px 45px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.8vh, 16px);
+      transition: background-color 0.45s ease, border-color 0.45s ease;
+      overflow: hidden;
+    }
+
+    .visual-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.72);
+      flex-shrink: 0;
+    }
+    .id-tag {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.66rem;
+    }
+
+    .visual-stage {
+      flex: 1;
+      min-height: 105px;
+      position: relative;
+      background: rgba(0, 0, 0, 0.3);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #game-visual {
+      font-size: clamp(3.4rem, 11vh, 6.4rem);
+      line-height: 1.1;
+      text-align: center;
+    }
+
+    #game-star-burst {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      font-size: clamp(1.1rem, 3vh, 1.5rem);
+      font-weight: 900;
+      color: #fde047;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .interaction-column {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(10px, 1.6vh, 14px);
+      flex-shrink: 0;
+    }
+
+    .prompt-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 7px;
+      min-height: clamp(74px, 12vh, 115px);
+    }
+
+    #game-prompt {
+      font-size: clamp(1.02rem, 2.5vh, 1.42rem);
+      font-weight: 800;
+      line-height: 1.32;
+    }
+
+    #game-heard-badge {
+      font-size: 0.76rem;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fde68a;
+      padding: 4px 12px;
+      border-radius: 999px;
+      max-width: 100%;
+    }
+
+    .btn-repeat {
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+    .btn-repeat:hover { background: rgba(255, 255, 255, 0.26); }
+
+    .cta-stack { display: flex; flex-direction: column; gap: 8px; }
+
+    .btn-mic {
+      width: 100%;
+      padding: clamp(13px, 2.2vh, 18px) 16px;
+      border-radius: 18px;
+      font-size: clamp(0.98rem, 2.3vh, 1.2rem);
+      font-weight: 900;
+      background: #fbbf24;
+      color: #020617;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32);
+    }
+    .btn-mic:hover { background: #fcd34d; }
+
+    .btn-next {
+      width: 100%;
+      padding: clamp(13px, 2.2vh, 18px) 16px;
+      border-radius: 18px;
+      font-size: clamp(0.98rem, 2.3vh, 1.2rem);
+      font-weight: 900;
+      background: #34d399;
+      color: #020617;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32);
+    }
+    .btn-next:hover { background: #6ee7b7; }
+
+    .scaffolding-row {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 8px;
+    }
+    .btn-skip {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .btn-parent-pass {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.25);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .nav-bottom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-nav-sub {
+      padding: 10px 10px;
+      border-radius: 13px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-nav-sub:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+    .btn-nav-restart { color: #fde68a; }
+
+    /* ==================== TABLET & PHONE LANDSCAPE SPLIT LAYOUT ==================== */
+    @media (orientation: landscape) and (min-width: 640px) {
+      .game-card {
+        max-width: 1040px;
+        max-height: 600px;
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        gap: clamp(16px, 2.6vw, 28px);
+        align-items: stretch;
+        padding: clamp(16px, 3vh, 28px);
+      }
+      .visual-column {
+        height: 100%;
+      }
+      #game-visual {
+        font-size: clamp(4.2rem, 17vh, 8.2rem);
+      }
+      .interaction-column {
+        height: 100%;
+        justify-content: space-between;
+        padding-top: 6px;
+      }
+      .prompt-area {
+        flex: 1;
+        justify-content: center;
+      }
+      #game-prompt {
+        font-size: clamp(1.15rem, 3.2vh, 1.65rem);
+      }
+    }
+
+    /* Compact Landscape (HP kecil posisi miring, tinggi < 440px) */
+    @media (orientation: landscape) and (max-height: 440px) {
+      #screen-game { padding-top: 6px; padding-bottom: 6px; }
+      .game-shell { gap: 6px; }
+      .game-card { padding: 12px 16px; border-width: 3px; border-radius: 20px; }
+      .top-pill-btn { padding: 5px 10px; font-size: 0.74rem; }
+      .btn-mic, .btn-next { padding: 10px 14px; font-size: 0.92rem; }
+      .btn-nav-sub { padding: 7px 8px; font-size: 0.72rem; }
+      .nav-bottom-row { padding-top: 6px; }
+    }
+
+    /* ==================== 4 & 5. MODALS ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 410px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 26px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-complete-box { text-align: center; border-color: #fbbf24; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .modal-title { font-size: 1.15rem; font-weight: 900; }
+    .modal-close { font-size: 1.6rem; color: #94a3b8; line-height: 1; padding: 2px 8px; }
+
+    .field-group { margin-bottom: 13px; }
+    .field-label { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 5px; font-weight: 600; }
+    .field-input {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .field-input:focus { border-color: #fbbf24; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+    }
+    .toggle-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #fbbf24; }
+
+    .btn-modal-primary {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      font-weight: 900;
+      font-size: 0.92rem;
+      background: #fbbf24;
+      color: #020617;
+      margin-top: 8px;
+    }
+    .btn-modal-secondary {
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+    .btn-modal-danger {
+      width: 100%;
+      padding: 10px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      background: rgba(244, 63, 94, 0.18);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fda4af;
+      margin-top: 8px;
+    }
   </style>
 </head>
-<body class="min-h-screen bg-slate-950 text-white font-sans selection:bg-amber-400 selection:text-black">
+<body>
 
-  <!-- ==================== 1. SPLASH / START SCREEN ==================== -->
-  <section id="screen-splash" class="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-indigo-900 via-slate-900 to-slate-950">
-    <div class="max-w-md w-full bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-8 text-center shadow-2xl">
-      <div class="text-7xl mb-4 animate-float">🦁🚀</div>
-      <h1 class="text-3xl font-extrabold tracking-tight mb-2">English Adventure</h1>
-      <p class="text-slate-300 text-sm mb-6">Belajar kosakata & percakapan bahasa Inggris sambil bermain!</p>
+  <!-- ==================== 1. SPLASH SCREEN ==================== -->
+  <section id="screen-splash">
+    <div class="splash-card">
+      <div class="splash-emoji anim-float">🦁🚀</div>
+      <h1 class="splash-title">English Adventure</h1>
+      <p class="splash-sub">Belajar kosakata & percakapan bahasa Inggris sambil bermain!</p>
 
-      <div id="sync-badge" class="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-white/10 text-amber-300 mb-6">
-        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+      <div class="sync-pill">
+        <span id="sync-dot" class="sync-dot"></span>
         <span id="sync-badge-text">Menyiapkan petualangan...</span>
       </div>
 
-      <button
-        id="btn-start-app"
-        class="w-full py-4 rounded-2xl font-extrabold text-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 shadow-xl transition-all"
-      >
-        ▶️ Let's Play!
-      </button>
+      <button id="btn-start-app" class="btn-primary-lg">▶️ Let's Play!</button>
 
-      <button
-        id="btn-open-settings-splash"
-        class="mt-4 text-xs text-slate-400 hover:text-white underline transition"
-      >
-        ⚙️ Pengaturan Orang Tua & Koneksi Sheet
-      </button>
+      <div>
+        <button id="btn-open-settings-splash" class="splash-link">⚙️ Pengaturan Orang Tua & Koneksi Sheet</button>
+      </div>
     </div>
   </section>
 
-  <!-- ==================== 2. HOME / MULTI-MENU HUB ==================== -->
-  <section id="screen-home" class="hidden min-h-screen pb-14 bg-gradient-to-b from-slate-900 to-slate-950">
-    <header class="sticky top-0 z-20 bg-slate-900/90 backdrop-blur-md border-b border-white/10 px-4 py-3">
-      <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-2xl shadow">
-            🌟
-          </div>
-          <div>
-            <h1 class="font-extrabold text-base leading-tight" id="header-child-name">Little Explorer</h1>
-            <p class="text-xs text-slate-400" id="header-progress-summary">0 / 0 Misi Selesai</p>
+  <!-- ==================== 2. HOME HUB ==================== -->
+  <section id="screen-home" class="hidden">
+    <header class="home-header">
+      <div class="home-header-inner">
+        <div class="profile-box">
+          <div class="avatar-badge">🌟</div>
+          <div style="min-width:0">
+            <div class="profile-name" id="header-child-name">Little Explorer</div>
+            <div class="profile-sub" id="header-progress-summary">0 / 0 Misi Selesai</div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <div class="bg-amber-400/15 border border-amber-400/30 text-amber-300 px-3 py-1.5 rounded-xl text-sm font-bold">
-            ⭐ <span id="header-stars">0</span>
-          </div>
-          <button id="btn-sync-now" title="Sinkronkan Google Sheets" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm transition">
-            🔄
-          </button>
-          <button id="btn-open-settings" title="Pengaturan Orang Tua" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm transition">
-            ⚙️
-          </button>
+        <div class="header-actions">
+          <div class="star-chip">⭐ <span id="header-stars">0</span></div>
+          <button id="btn-fs-home" class="icon-btn" title="Mode Layar Penuh">⛶</button>
+          <button id="btn-sync-now" class="icon-btn" title="Sinkronkan Google Sheets">🔄</button>
+          <button id="btn-open-settings" class="icon-btn" title="Pengaturan Orang Tua">⚙️</button>
         </div>
       </div>
     </header>
 
-    <main class="max-w-4xl mx-auto px-4 pt-6 space-y-6">
-      <!-- Quick Play Banner: Spiral Curriculum Mix -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <button
-          id="btn-daily-mix"
-          class="text-left p-5 rounded-3xl bg-gradient-to-br from-amber-500 to-orange-600 text-slate-950 shadow-xl hover:brightness-105 active:scale-[0.99] transition-all"
-        >
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-extrabold uppercase tracking-wider bg-black/15 px-2.5 py-1 rounded-full">Rekomendasi Harian</span>
-            <span class="text-3xl">🎯</span>
-          </div>
-          <h2 class="text-xl font-extrabold">Daily Adventure Mix</h2>
-          <p class="text-sm font-medium text-slate-900/80 mt-1" id="daily-mix-desc">5 misi baru acak lintas tema agar makin lancar!</p>
-        </button>
+    <div class="home-scroll">
+      <div class="home-content">
+        <div class="banner-grid">
+          <button id="btn-daily-mix" class="banner-card banner-daily">
+            <div class="banner-top">
+              <span class="banner-tag">Rekomendasi Harian</span>
+              <span class="banner-icon">🎯</span>
+            </div>
+            <div class="banner-title">Daily Adventure Mix</div>
+            <div class="banner-desc" id="daily-mix-desc">5 misi baru acak lintas tema agar makin lancar!</div>
+          </button>
 
-        <button
-          id="btn-practice-weak"
-          class="text-left p-5 rounded-3xl bg-gradient-to-br from-fuchsia-600 to-purple-700 text-white shadow-xl hover:brightness-110 active:scale-[0.99] transition-all"
-        >
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-full">Latihan Fokus</span>
-            <span class="text-3xl">💪</span>
-          </div>
-          <h2 class="text-xl font-extrabold">Practice Again</h2>
-          <p class="text-sm text-white/80 mt-1" id="practice-weak-desc">Ulangi kata yang sebelumnya masih perlu latihan.</p>
-        </button>
-      </div>
-
-      <!-- Level Filter Pills -->
-      <div class="flex items-center gap-2 overflow-x-auto pb-1">
-        <span class="text-xs text-slate-400 font-semibold shrink-0 mr-1">Level:</span>
-        <button data-level="ALL" class="level-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-slate-950 shrink-0 transition">Semua</button>
-        <button data-level="1 - Starter" class="level-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 shrink-0 transition">1 - Starter</button>
-        <button data-level="2 - Explorer" class="level-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 shrink-0 transition">2 - Explorer</button>
-        <button data-level="3 - Talker" class="level-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 shrink-0 transition">3 - Talker</button>
-      </div>
-
-      <!-- Dynamic Category Cards Grid -->
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-lg font-extrabold">Pilih Dunia Belajar</h3>
-          <span class="text-xs text-slate-400" id="cloud-status-label">Offline Mode</span>
+          <button id="btn-practice-weak" class="banner-card banner-practice">
+            <div class="banner-top">
+              <span class="banner-tag">Latihan Fokus</span>
+              <span class="banner-icon">💪</span>
+            </div>
+            <div class="banner-title">Practice Again</div>
+            <div class="banner-desc" id="practice-weak-desc">Ulangi kata yang sebelumnya masih perlu latihan.</div>
+          </button>
         </div>
-        <div id="category-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-          <!-- Diisi otomatis dari Google Sheets -->
+
+        <div class="level-bar">
+          <span class="level-label">Level:</span>
+          <button data-level="ALL" class="level-pill active">Semua</button>
+          <button data-level="1 - Starter" class="level-pill">1 - Starter</button>
+          <button data-level="2 - Explorer" class="level-pill">2 - Explorer</button>
+          <button data-level="3 - Talker" class="level-pill">3 - Talker</button>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <h3>Pilih Dunia Belajar</h3>
+            <span class="cloud-label" id="cloud-status-label">Memuat...</span>
+          </div>
+          <div id="category-grid" class="category-grid"></div>
         </div>
       </div>
-    </main>
+    </div>
   </section>
 
-  <!-- ==================== 3. GAMEPLAY SCREEN ==================== -->
-  <section id="screen-game" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 transition-colors duration-500 bg-emerald-800">
-    <div class="max-w-md w-full">
-      <!-- Top Bar -->
-      <div class="flex items-center justify-between mb-3 gap-2">
-        <button id="btn-back-home" class="px-3.5 py-2 rounded-xl bg-black/30 hover:bg-black/45 text-sm font-bold backdrop-blur transition shrink-0">
-          🏠 Menu
-        </button>
-        <div class="text-center truncate">
-          <span id="game-category-badge" class="text-xs font-bold uppercase tracking-wider bg-black/25 px-3 py-1 rounded-full">Category</span>
-        </div>
-        <div class="px-3 py-1.5 rounded-xl bg-black/30 text-xs font-bold shrink-0">
-          <span id="game-stage-counter">1 / 5</span>
+  <!-- ==================== 3. FULL-SCREEN GAMEPLAY ==================== -->
+  <section id="screen-game" class="hidden">
+    <div class="game-shell">
+      <div class="game-topbar">
+        <button id="btn-back-home" class="top-pill-btn">🏠 Menu</button>
+        <span id="game-category-badge" class="game-cat-pill">Category</span>
+        <div class="top-right-group">
+          <span id="game-stage-counter" class="stage-counter-pill">1 / 5</span>
+          <button id="btn-fs-game" class="top-pill-btn" title="Layar Penuh">⛶</button>
         </div>
       </div>
 
-      <!-- Progress Bar -->
-      <div class="w-full h-2.5 bg-black/30 rounded-full overflow-hidden mb-4">
-        <div id="game-progress-bar" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: 20%"></div>
+      <div class="game-progress-track">
+        <div id="game-progress-bar" class="game-progress-fill" style="width: 20%"></div>
       </div>
 
-      <!-- Main Game Card -->
-      <div id="game-card" class="rounded-3xl p-6 sm:p-7 shadow-2xl text-center border-4 transition-colors duration-500 bg-emerald-950 border-emerald-500">
-        <!-- Method, ID & Level Tag -->
-        <div class="flex justify-between items-center text-[11px] font-semibold uppercase tracking-wider text-white/70 mb-3">
-          <span id="game-method-label">Mini Conversation</span>
-          <span id="game-id-label" class="bg-white/10 px-2 py-0.5 rounded-md font-mono text-[10px]">SC-001</span>
-          <span id="game-level-label">1 - Starter</span>
-        </div>
+      <div class="game-arena">
+        <div id="game-card" class="game-card">
+          <!-- Left / Top: Visual Stage -->
+          <div class="visual-column">
+            <div class="meta-row">
+              <span id="game-method-label">Mini Conversation</span>
+              <span id="game-id-label" class="id-tag">SC-001</span>
+              <span id="game-level-label">1 - Starter</span>
+            </div>
 
-        <!-- Visual Stage -->
-        <div class="relative h-48 sm:h-52 bg-black/30 rounded-2xl flex flex-col items-center justify-center overflow-hidden mb-5 border-2 border-white/10">
-          <div id="game-visual" class="text-6xl sm:text-7xl animate-float select-none">🌳 🌿 🌳</div>
-          <div id="game-star-burst" class="hidden absolute top-3 right-3 text-xl font-extrabold text-amber-300 animate-pop">+100 ⭐</div>
-        </div>
-
-        <!-- Prompt & Scaffolding Feedback -->
-        <div class="min-h-[5.5rem] flex flex-col items-center justify-center gap-2 mb-5">
-          <p id="game-prompt" class="text-lg sm:text-xl font-bold leading-snug"></p>
-          <p id="game-heard-badge" class="hidden text-xs bg-black/30 text-amber-200 px-3 py-1 rounded-full"></p>
-          <button
-            id="btn-repeat-audio"
-            class="mt-1 text-xs bg-white/15 hover:bg-white/25 px-3.5 py-1.5 rounded-full font-semibold transition"
-          >
-            🔊 Dengar Lagi
-          </button>
-        </div>
-
-        <!-- Action Buttons -->
-        <div id="action-speaking-area" class="space-y-3">
-          <button
-            id="btn-mic"
-            class="w-full py-4 rounded-2xl font-extrabold text-lg bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 shadow-xl transition-all"
-          >
-            🎤 Ucapkan: "Bear"
-          </button>
-
-          <!-- Scaffolding Rescue Controls (muncul setelah 1+ kali gagal) -->
-          <div id="scaffolding-controls" class="hidden flex items-center justify-center gap-2 pt-1">
-            <button id="btn-skip-practice" class="text-xs px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/85 transition">
-              ⏭️ Latih Nanti
-            </button>
-            <button id="btn-parent-pass" class="text-xs px-3 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/30 transition">
-              ✅ Sudah Benar (Orang Tua)
-            </button>
+            <div class="visual-stage">
+              <div id="game-visual" class="anim-float">🌳 🌿 🌳</div>
+              <div id="game-star-burst" class="hidden anim-pop">+100 ⭐</div>
+            </div>
           </div>
-        </div>
 
-        <!-- Next Button (muncul saat berhasil) -->
-        <button
-          id="btn-next-stage"
-          class="hidden w-full py-4 rounded-2xl font-extrabold text-lg bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-slate-950 shadow-xl transition-all"
-        >
-          Lanjut Misi Berikutnya ➡️
-        </button>
+          <!-- Right / Bottom: Prompt, Mic & Navigation -->
+          <div class="interaction-column">
+            <div class="prompt-area">
+              <p id="game-prompt"></p>
+              <p id="game-heard-badge" class="hidden"></p>
+              <button id="btn-repeat-audio" class="btn-repeat">🔊 Dengar Lagi</button>
+            </div>
 
-        <!-- Navigation Controls: Prev & Restart Awal -->
-        <div class="grid grid-cols-2 gap-2.5 mt-4 pt-4 border-t border-white/10">
-          <button
-            id="btn-prev-stage"
-            class="py-2.5 px-3 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 active:scale-95 text-white transition flex items-center justify-center gap-1.5"
-          >
-            ⏮️ Prev Skenario
-          </button>
-          <button
-            id="btn-restart-session"
-            class="py-2.5 px-3 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 active:scale-95 text-amber-200 transition flex items-center justify-center gap-1.5"
-          >
-            🔄 Restart Awal
-          </button>
+            <div class="cta-stack">
+              <div id="action-speaking-area" class="cta-stack">
+                <button id="btn-mic" class="btn-mic">🎤 Ucapkan: "Bear"</button>
+
+                <div id="scaffolding-controls" class="scaffolding-row hidden">
+                  <button id="btn-skip-practice" class="btn-skip">⏭️ Latih Nanti</button>
+                  <button id="btn-parent-pass" class="btn-parent-pass">✅ Sudah Benar (Orang Tua)</button>
+                </div>
+              </div>
+
+              <button id="btn-next-stage" class="btn-next hidden">Lanjut Misi Berikutnya ➡️</button>
+
+              <div class="nav-bottom-row">
+                <button id="btn-prev-stage" class="btn-nav-sub">⏮️ Prev Skenario</button>
+                <button id="btn-restart-session" class="btn-nav-sub btn-nav-restart">🔄 Restart Awal</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ==================== 4. SESSION COMPLETE MODAL ==================== -->
-  <div id="modal-complete" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-5">
-    <div class="max-w-sm w-full bg-slate-900 border-2 border-amber-400 rounded-3xl p-7 text-center shadow-2xl animate-pop">
-      <div class="text-6xl mb-3">🏆🎉</div>
-      <h2 class="text-2xl font-extrabold text-amber-300 mb-2">Superstar!</h2>
-      <p id="complete-summary-text" class="text-slate-300 text-sm mb-6">Semua misi di sesi ini berhasil diselesaikan dan otomatis tersimpan ke Google Sheets!</p>
-      <div class="space-y-2.5">
-        <button id="btn-complete-restart" class="w-full py-3.5 rounded-2xl font-extrabold bg-white/15 hover:bg-white/25 text-white transition">
-          🔄 Ulangi Sesi dari Awal
-        </button>
-        <button id="btn-complete-home" class="w-full py-3.5 rounded-2xl font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
-          🏠 Kembali ke Menu Utama
-        </button>
-      </div>
+  <div id="modal-complete" class="modal-backdrop hidden">
+    <div class="modal-box modal-complete-box anim-pop">
+      <div style="font-size:3.8rem; margin-bottom:8px;">🏆🎉</div>
+      <h2 style="font-size:1.6rem; font-weight:900; color:#fcd34d; margin-bottom:8px;">Superstar!</h2>
+      <p style="font-size:0.88rem; color:#cbd5e1; margin-bottom:20px; line-height:1.45;">
+        Semua misi di sesi ini berhasil diselesaikan dan otomatis tersimpan ke Google Sheets!
+      </p>
+      <button id="btn-complete-restart" class="btn-modal-secondary">🔄 Ulangi Sesi dari Awal</button>
+      <button id="btn-complete-home" class="btn-modal-primary" style="margin-top:0;">🏠 Kembali ke Menu Utama</button>
     </div>
   </div>
 
   <!-- ==================== 5. PARENT SETTINGS MODAL ==================== -->
-  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="max-w-md w-full bg-slate-900 border border-white/15 rounded-3xl p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-extrabold">⚙️ Pengaturan Orang Tua</h2>
-        <button id="btn-close-settings" class="text-slate-400 hover:text-white text-xl font-bold">×</button>
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title">⚙️ Pengaturan Orang Tua</h2>
+        <button id="btn-close-settings" class="modal-close">×</button>
       </div>
 
-      <div class="space-y-3 text-sm">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Nama Anak</label>
-          <input id="input-child-name" type="text" placeholder="Contoh: Kenzo" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-white/15 text-white focus:outline-none focus:border-amber-400" />
-        </div>
-
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Google Apps Script Web App URL (/exec)</label>
-          <input id="input-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-white/15 text-white text-xs focus:outline-none focus:border-amber-400" />
-          <p class="text-[11px] text-slate-400 mt-1">URL dari Deploy → Web App di Google Sheets kamu.</p>
-        </div>
-
-        <div class="flex items-center justify-between pt-2">
-          <label class="text-xs text-slate-300">Izinkan Ulangi Misi Selesai (Review Mode)</label>
-          <input id="input-review-mode" type="checkbox" class="w-5 h-5 accent-amber-400" />
-        </div>
+      <div class="field-group">
+        <label class="field-label">Nama Anak</label>
+        <input id="input-child-name" class="field-input" type="text" placeholder="Contoh: Kenzo" />
       </div>
 
-      <div class="pt-2 flex flex-col gap-2">
-        <button id="btn-save-settings" class="w-full py-3 rounded-xl font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
-          💾 Simpan & Sinkronkan
-        </button>
-        <button id="btn-reset-progress" class="w-full py-2.5 rounded-xl font-semibold text-xs bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/30 transition">
-          🗑️ Reset Semua Progres (Mulai dari 0)
-        </button>
+      <div class="field-group">
+        <label class="field-label">Google Apps Script Web App URL (/exec)</label>
+        <input id="input-api-url" class="field-input" type="url" style="font-size:0.75rem;" placeholder="https://script.google.com/macros/s/.../exec" />
       </div>
+
+      <label class="toggle-row">
+        <span>Otomatis Layar Penuh saat Mulai Main</span>
+        <input id="input-auto-fs" type="checkbox" />
+      </label>
+
+      <label class="toggle-row">
+        <span>Izinkan Ulangi Misi Selesai (Review Mode)</span>
+        <input id="input-review-mode" type="checkbox" />
+      </label>
+
+      <button id="btn-save-settings" class="btn-modal-primary">💾 Simpan & Sinkronkan</button>
+      <button id="btn-reset-progress" class="btn-modal-danger">🗑️ Reset Semua Progres (Mulai dari 0)</button>
     </div>
   </div>
 
   <script>
     // =========================================================================
-    // KONFIGURASI UTAMA: Tempel URL Web App Apps Script kamu di bawah ini!
+    // KONFIGURASI UTAMA (GOOGLE APPS SCRIPT KAMU)
     // =========================================================================
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxkmmwSCRG3PK26xrETgqwSijtiMf5WZnZDUe8n14bURfM7c0B6_7PwXA8mDRhP5wk9/exec';
+    const CACHE_KEY_SCENARIOS = 'ea_cached_scenarios_v1';
 
     const FALLBACK_SCENARIOS = [
       { id: 'SC-001', category: 'Daily Routine', level: '1 - Starter', method: 'Mini Conversation', hiddenVisual: '☀️ 🛏️', revealedVisual: '🌞 👋', promptText: 'The sun is up! What do we say when we wake up? Say Good morning!', hintWord: 'Good morning', keywords: ['good morning', 'morning'], scaffoldingHint: 'Let us say it slowly: Good... morning!', successResponse: 'Good morning sunshine! Ready for a fun day!', themeColor: 'amber' },
@@ -295,56 +940,69 @@
       { id: 'SC-016', category: 'Feelings & Emotions', level: '1 - Starter', method: 'Mini Conversation', hiddenVisual: '☀️ 🦁', revealedVisual: '🦁 ❤️', promptText: 'How are you today? Answer with I am happy, or I am good!', hintWord: 'I am happy', keywords: ['happy', 'good', 'great', 'fine', 'okay'], scaffoldingHint: 'Smile big and say: I am happy!', successResponse: 'Yay! I am so glad you are happy today!', themeColor: 'indigo' }
     ];
 
-    // Ikon & gradien untuk seluruh 12 kategori di Google Sheets
     const CATEGORY_META = {
-      'Daily Routine':       { icon: '☀️',   gradient: 'from-amber-500/20 to-orange-500/10 border-amber-500/40' },
-      'Animals Adventure':   { icon: '🦁',   gradient: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/40' },
-      'Greetings & Intro':   { icon: '👋',   gradient: 'from-sky-500/20 to-blue-500/10 border-sky-500/40' },
-      'Feelings & Emotions': { icon: '😊',   gradient: 'from-indigo-500/20 to-purple-500/10 border-indigo-500/40' },
-      'Food & Drinks':       { icon: '🍎',   gradient: 'from-rose-500/20 to-red-500/10 border-rose-500/40' },
-      'Polite Words':        { icon: '🙏',   gradient: 'from-teal-500/20 to-cyan-500/10 border-teal-500/40' },
-      'Colors & Numbers':    { icon: '🎨',   gradient: 'from-pink-500/20 to-fuchsia-500/10 border-pink-500/40' },
-      'Family & Play':       { icon: '👨‍👩‍👦', gradient: 'from-violet-500/20 to-purple-500/10 border-violet-500/40' },
-      'Body & Clothes':      { icon: '👕',   gradient: 'from-cyan-500/20 to-sky-500/10 border-cyan-500/40' },
-      'Vehicles & Places':   { icon: '🚗',   gradient: 'from-orange-500/20 to-amber-500/10 border-orange-500/40' },
-      'School & Friends':    { icon: '🎒',   gradient: 'from-blue-500/20 to-indigo-500/10 border-blue-500/40' },
-      'Nature & Weather':    { icon: '🌈',   gradient: 'from-lime-500/20 to-emerald-500/10 border-lime-500/40' }
+      'Daily Routine':       { icon: '☀️',   bg: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(234,88,12,0.12))', border: 'rgba(245,158,11,0.45)' },
+      'Animals Adventure':   { icon: '🦁',   bg: 'linear-gradient(135deg, rgba(16,185,129,0.22), rgba(20,184,166,0.12))', border: 'rgba(16,185,129,0.45)' },
+      'Greetings & Intro':   { icon: '👋',   bg: 'linear-gradient(135deg, rgba(14,165,233,0.22), rgba(59,130,246,0.12))', border: 'rgba(14,165,233,0.45)' },
+      'Feelings & Emotions': { icon: '😊',   bg: 'linear-gradient(135deg, rgba(99,102,241,0.22), rgba(168,85,247,0.12))', border: 'rgba(99,102,241,0.45)' },
+      'Food & Drinks':       { icon: '🍎',   bg: 'linear-gradient(135deg, rgba(244,63,94,0.22), rgba(239,68,68,0.12))', border: 'rgba(244,63,94,0.45)' },
+      'Polite Words':        { icon: '🙏',   bg: 'linear-gradient(135deg, rgba(20,184,166,0.22), rgba(6,182,212,0.12))', border: 'rgba(20,184,166,0.45)' },
+      'Colors & Numbers':    { icon: '🎨',   bg: 'linear-gradient(135deg, rgba(236,72,153,0.22), rgba(217,70,239,0.12))', border: 'rgba(236,72,153,0.45)' },
+      'Family & Play':       { icon: '👨‍👩‍👦', bg: 'linear-gradient(135deg, rgba(139,92,246,0.22), rgba(168,85,247,0.12))', border: 'rgba(139,92,246,0.45)' },
+      'Body & Clothes':      { icon: '👕',   bg: 'linear-gradient(135deg, rgba(6,182,212,0.22), rgba(14,165,233,0.12))', border: 'rgba(6,182,212,0.45)' },
+      'Vehicles & Places':   { icon: '🚗',   bg: 'linear-gradient(135deg, rgba(249,115,22,0.22), rgba(245,158,11,0.12))', border: 'rgba(249,115,22,0.45)' },
+      'School & Friends':    { icon: '🎒',   bg: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(99,102,241,0.12))', border: 'rgba(59,130,246,0.45)' },
+      'Nature & Weather':    { icon: '🌈',   bg: 'linear-gradient(135deg, rgba(132,204,22,0.22), rgba(16,185,129,0.12))', border: 'rgba(132,204,22,0.45)' }
     };
 
     const THEME_MAP = {
-      emerald: { bg: 'bg-emerald-800', card: 'bg-emerald-950 border-emerald-500' },
-      green:   { bg: 'bg-emerald-800', card: 'bg-emerald-950 border-emerald-500' },
-      lime:    { bg: 'bg-lime-800',    card: 'bg-lime-950 border-lime-400' },
-      teal:    { bg: 'bg-teal-800',    card: 'bg-teal-950 border-teal-500' },
-      cyan:    { bg: 'bg-cyan-800',    card: 'bg-cyan-950 border-cyan-400' },
-      sky:     { bg: 'bg-sky-800',     card: 'bg-sky-950 border-sky-500' },
-      blue:    { bg: 'bg-blue-800',    card: 'bg-blue-950 border-blue-400' },
-      indigo:  { bg: 'bg-indigo-800',  card: 'bg-indigo-950 border-indigo-500' },
-      violet:  { bg: 'bg-violet-800',  card: 'bg-violet-950 border-violet-400' },
-      purple:  { bg: 'bg-purple-800',  card: 'bg-purple-950 border-purple-400' },
-      pink:    { bg: 'bg-pink-800',    card: 'bg-pink-950 border-pink-400' },
-      rose:    { bg: 'bg-rose-800',    card: 'bg-rose-950 border-rose-400' },
-      red:     { bg: 'bg-red-800',     card: 'bg-red-950 border-red-400' },
-      orange:  { bg: 'bg-orange-800',  card: 'bg-orange-950 border-orange-400' },
-      amber:   { bg: 'bg-amber-700',   card: 'bg-amber-950 border-amber-400' },
-      yellow:  { bg: 'bg-amber-700',   card: 'bg-amber-950 border-amber-400' }
+      emerald: { bg: '#065f46', card: '#022c22', border: '#10b981' },
+      green:   { bg: '#065f46', card: '#022c22', border: '#10b981' },
+      lime:    { bg: '#3f6212', card: '#1a2e05', border: '#a3e635' },
+      teal:    { bg: '#115e59', card: '#042f2e', border: '#14b8a6' },
+      cyan:    { bg: '#155e75', card: '#083344', border: '#22d3ee' },
+      sky:     { bg: '#075985', card: '#082f49', border: '#0ea5e9' },
+      blue:    { bg: '#1e40af', card: '#172554', border: '#60a5fa' },
+      indigo:  { bg: '#3730a3', card: '#1e1b4b', border: '#6366f1' },
+      violet:  { bg: '#5b21b6', card: '#2e1065', border: '#a78bfa' },
+      purple:  { bg: '#6b21a8', card: '#3b0764', border: '#c084fc' },
+      pink:    { bg: '#9d174d', card: '#500724', border: '#f472b6' },
+      rose:    { bg: '#9f1239', card: '#4c0519', border: '#fb7185' },
+      red:     { bg: '#991b1b', card: '#450a0a', border: '#f87171' },
+      orange:  { bg: '#9a3412', card: '#431407', border: '#fb923c' },
+      amber:   { bg: '#b45309', card: '#451a03', border: '#fbbf24' },
+      yellow:  { bg: '#b45309', card: '#451a03', border: '#fbbf24' }
     };
 
     // =========================================================================
-    // STATE APLIKASI
+    // INSTANT CACHE-FIRST BOOTSTRAP
     // =========================================================================
+    function loadCachedScenarios() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY_SCENARIOS);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+      } catch (_) { return null; }
+    }
+
+    const cachedScenarios = loadCachedScenarios();
+    const savedApiUrl = localStorage.getItem('ea_api_url');
+
     const state = {
-      apiUrl: localStorage.getItem('ea_api_url') || (DEFAULT_API_URL.startsWith('http') ? DEFAULT_API_URL : ''),
+      apiUrl: (savedApiUrl && savedApiUrl.startsWith('http')) ? savedApiUrl : DEFAULT_API_URL,
       childName: localStorage.getItem('ea_child_name') || 'Little Explorer',
       reviewMode: localStorage.getItem('ea_review_mode') === 'true',
+      autoFullscreen: localStorage.getItem('ea_auto_fs') !== 'false',
       selectedLevel: 'ALL',
-      scenarios: [],
+      currentScreen: 'splash',
+
+      scenarios: cachedScenarios || FALLBACK_SCENARIOS,
+      hasCache: Boolean(cachedScenarios),
       completedIds: new Set(JSON.parse(localStorage.getItem('ea_completed_ids') || '[]')),
       needsPracticeIds: new Set(JSON.parse(localStorage.getItem('ea_practice_ids') || '[]')),
       totalScore: Number(localStorage.getItem('ea_total_score') || '0'),
-      isCloudConnected: false,
 
-      // Active gameplay session
       sessionTitle: '',
       fullSessionPool: [],
       queue: [],
@@ -357,7 +1015,37 @@
     };
 
     // =========================================================================
-    // AUDIO ENGINE (SFX + AUTO SPEECH SYNTHESIS)
+    // FULLSCREEN ENGINE (HP & TABLET)
+    // =========================================================================
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function updateFullscreenIcons() {
+      const icon = isFullscreen() ? '🗗' : '⛶';
+      document.getElementById('btn-fs-home').textContent = icon;
+      document.getElementById('btn-fs-game').textContent = icon;
+    }
+
+    async function toggleFullscreen(forceEnter = false) {
+      try {
+        const el = document.documentElement;
+        if (!isFullscreen()) {
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+        } else if (!forceEnter) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+        }
+      } catch (_) {}
+      updateFullscreenIcons();
+    }
+
+    document.addEventListener('fullscreenchange', updateFullscreenIcons);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
+
+    // =========================================================================
+    // AUDIO ENGINE
     // =========================================================================
     function playTone(type) {
       try {
@@ -367,8 +1055,8 @@
         }
         const ctx = state.audioCtx;
         if (ctx.state === 'suspended') ctx.resume();
-
         const now = ctx.currentTime;
+
         if (type === 'success') {
           [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
             const osc = ctx.createOscillator();
@@ -376,36 +1064,36 @@
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(freq, now + i * 0.08);
             gain.gain.setValueAtTime(0.14, now + i * 0.08);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.24);
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(now + i * 0.08);
-            osc.stop(now + i * 0.08 + 0.25);
+            osc.stop(now + i * 0.08 + 0.24);
           });
         } else if (type === 'mic') {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(600, now);
-          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.11);
           gain.gain.setValueAtTime(0.1, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now);
-          osc.stop(now + 0.14);
+          osc.stop(now + 0.13);
         } else if (type === 'hint') {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(420, now);
-          osc.frequency.exponentialRampToValueAtTime(340, now + 0.18);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.16);
           gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now);
-          osc.stop(now + 0.2);
+          osc.stop(now + 0.18);
         }
       } catch (_) {}
     }
@@ -463,8 +1151,9 @@
         const msg = event.error === 'not-allowed'
           ? 'Please allow microphone access in your browser!'
           : 'I could not hear clearly. Tap the mic and try again!';
-        document.getElementById('game-heard-badge').textContent = msg;
-        document.getElementById('game-heard-badge').classList.remove('hidden');
+        const heardEl = document.getElementById('game-heard-badge');
+        heardEl.textContent = msg;
+        heardEl.classList.remove('hidden');
         speakText(msg);
       };
 
@@ -476,56 +1165,79 @@
     }
 
     // =========================================================================
-    // SINKRONISASI GOOGLE SHEETS
+    // SINKRONISASI LATAR BELAKANG (TANPA BIKIN LAMA LOADING)
     // =========================================================================
-    async function syncFromCloud() {
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(CACHE_KEY_SCENARIOS, JSON.stringify(state.scenarios));
+        localStorage.setItem('ea_completed_ids', JSON.stringify([...state.completedIds]));
+        localStorage.setItem('ea_practice_ids', JSON.stringify([...state.needsPracticeIds]));
+        localStorage.setItem('ea_total_score', String(state.totalScore));
+      } catch (_) {}
+    }
+
+    async function syncFromCloud(isManual = false) {
       const badgeText = document.getElementById('sync-badge-text');
+      const syncDot = document.getElementById('sync-dot');
       const cloudLabel = document.getElementById('cloud-status-label');
 
-      if (!state.apiUrl) {
-        state.scenarios = FALLBACK_SCENARIOS;
-        state.isCloudConnected = false;
-        badgeText.textContent = 'Mode Demo (Hubungkan Google Sheets di Pengaturan)';
-        cloudLabel.textContent = '🟡 Mode Demo Lokal';
+      if (state.hasCache && !isManual) {
+        syncDot.classList.add('ready');
+        badgeText.textContent = `⚡ Siap! ${state.scenarios.length} skenario (Cek update...)`;
+        cloudLabel.textContent = `⚡ ${state.scenarios.length} skenario (Sync...)`;
         renderHome();
-        return;
+      } else {
+        syncDot.classList.remove('ready');
+        badgeText.textContent = 'Memuat 200 skenario dari Google Sheets...';
+        cloudLabel.textContent = '⏳ Menyinkronkan...';
       }
 
-      badgeText.textContent = 'Menghubungkan ke Google Sheets...';
-      cloudLabel.textContent = '⏳ Menyinkronkan...';
+      if (!state.apiUrl) return;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       try {
-        const res = await fetch(state.apiUrl);
+        const sep = state.apiUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${state.apiUrl}${sep}t=${Date.now()}`, { signal: controller.signal });
+        clearTimeout(timeoutId);
         const data = await res.json();
 
         if (data.status === 'ok' && Array.isArray(data.scenarios) && data.scenarios.length > 0) {
           state.scenarios = data.scenarios;
-          state.completedIds = new Set(data.completedIds || []);
-          state.needsPracticeIds = new Set(data.needsPracticeIds || []);
-          state.totalScore = data.stats ? data.stats.totalScore : 0;
-          state.isCloudConnected = true;
+          state.hasCache = true;
+
+          // Gabungkan progres lokal dan cloud agar tidak kehilangan progres saat offline
+          (data.completedIds || []).forEach(id => state.completedIds.add(id));
+          state.needsPracticeIds = new Set(
+            (data.needsPracticeIds || []).filter(id => !state.completedIds.has(id))
+          );
+          if (data.stats && typeof data.stats.totalScore === 'number') {
+            state.totalScore = Math.max(state.totalScore, data.stats.totalScore);
+          }
 
           saveLocalCache();
-          badgeText.textContent = `Terhubung! ${state.scenarios.length} skenario siap dimainkan`;
-          cloudLabel.textContent = `🟢 Terhubung (${state.scenarios.length} skenario)`;
+          syncDot.classList.add('ready');
+          badgeText.textContent = `🟢 Siap! ${state.scenarios.length} skenario terhubung`;
+          cloudLabel.textContent = `🟢 ${state.scenarios.length} skenario aktif`;
+
+          if (state.currentScreen !== 'game') renderHome();
         } else {
           throw new Error('Data kosong');
         }
       } catch (err) {
-        console.error(err);
-        state.scenarios = state.scenarios.length ? state.scenarios : FALLBACK_SCENARIOS;
-        state.isCloudConnected = false;
-        badgeText.textContent = 'Gagal memuat Sheet — Menggunakan mode offline';
-        cloudLabel.textContent = '🔴 Offline Fallback';
+        clearTimeout(timeoutId);
+        console.warn('Background sync skipped:', err);
+        syncDot.classList.add('ready');
+        if (state.hasCache) {
+          badgeText.textContent = `⚡ Siap Offline (${state.scenarios.length} skenario tersimpan)`;
+          cloudLabel.textContent = `🟡 Offline Cache (${state.scenarios.length})`;
+        } else {
+          badgeText.textContent = 'Mode cepat siap dimainkan (ketuk 🔄 di menu untuk sync)';
+          cloudLabel.textContent = '🔴 Belum tersinkron';
+        }
+        if (state.currentScreen !== 'game') renderHome();
       }
-
-      renderHome();
-    }
-
-    function saveLocalCache() {
-      localStorage.setItem('ea_completed_ids', JSON.stringify([...state.completedIds]));
-      localStorage.setItem('ea_practice_ids', JSON.stringify([...state.needsPracticeIds]));
-      localStorage.setItem('ea_total_score', String(state.totalScore));
     }
 
     async function logProgressToCloud(scenario, status, attempts, score, spokenResponse, notes = '') {
@@ -560,15 +1272,16 @@
           })
         });
       } catch (err) {
-        console.warn('Gagal kirim log ke Sheets:', err);
+        console.warn('Log cloud ditunda:', err);
       }
     }
 
     // =========================================================================
-    // NAVIGASI & RENDER HOME HUB
+    // NAVIGASI & RENDER HOME
     // =========================================================================
     function showScreen(name) {
       stopAudioAndMic();
+      state.currentScreen = name;
       ['splash', 'home', 'game'].forEach(s => {
         document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
       });
@@ -588,9 +1301,9 @@
       document.getElementById('header-progress-summary').textContent = `${done} / ${total} Misi Selesai`;
       document.getElementById('header-stars').textContent = state.totalScore;
 
-      const remainingTotal = total - done;
-      document.getElementById('daily-mix-desc').textContent = remainingTotal > 0
-        ? `Masih ada ${remainingTotal} misi baru menunggumu hari ini!`
+      const remaining = total - done;
+      document.getElementById('daily-mix-desc').textContent = remaining > 0
+        ? `Masih ada ${remaining} misi baru menunggumu hari ini!`
         : 'Semua misi sudah tuntas! Klik untuk mode review seru!';
 
       document.getElementById('practice-weak-desc').textContent = practiceCount > 0
@@ -599,7 +1312,6 @@
 
       const filtered = getFilteredScenarios();
       const categoriesMap = {};
-
       filtered.forEach(s => {
         if (!categoriesMap[s.category]) categoriesMap[s.category] = [];
         categoriesMap[s.category].push(s);
@@ -613,22 +1325,358 @@
         const completedInCat = items.filter(s => state.completedIds.has(s.id)).length;
         const pct = Math.round((completedInCat / items.length) * 100);
         const isAllDone = completedInCat === items.length;
-        const meta = CATEGORY_META[catName] || { icon: '✨', gradient: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/40' };
+        const meta = CATEGORY_META[catName] || {
+          icon: '✨',
+          bg: 'linear-gradient(135deg, rgba(6,182,212,0.22), rgba(59,130,246,0.12))',
+          border: 'rgba(6,182,212,0.45)'
+        };
 
         const btn = document.createElement('button');
-        btn.className = `text-left p-4 rounded-2xl bg-gradient-to-br ${meta.gradient} border hover:scale-[1.02] active:scale-95 transition-all flex flex-col justify-between min-h-[140px]`;
+        btn.className = 'cat-card';
+        btn.style.background = meta.bg;
+        btn.style.borderColor = meta.border;
         btn.innerHTML = `
-          <div class="flex items-start justify-between">
-            <span class="text-3xl">${meta.icon}</span>
+          <div class="cat-top">
+            <span class="cat-emoji">${meta.icon}</span>
             ${isAllDone
-              ? '<span class="text-[10px] font-extrabold bg-emerald-400 text-slate-950 px-2 py-0.5 rounded-full">TUNTAS 🏆</span>'
-              : `<span class="text-[11px] font-bold text-white/75">${completedInCat}/${items.length}</span>`
+              ? '<span class="cat-done-badge">TUNTAS 🏆</span>'
+              : `<span class="cat-count">${completedInCat}/${items.length}</span>`
             }
           </div>
-          <div class="mt-3">
-            <h4 class="font-extrabold text-sm leading-tight mb-2">${catName}</h4>
-            <div class="w-full h-1.5 bg-black/30 rounded-full overflow-hidden">
-              <div class="h-full ${isAllDone ? 'bg-emerald-400' : 'bg-amber-400'} rounded-full transition-all" style="width: ${pct}%"></div>
+          <div>
+            <div class="cat-name">${catName}</div>
+            <div class="cat-bar-bg">
+              <div class="cat-bar-fill" style="width:${pct}%; background:${isAllDone ? '#34d399' : '#fbbf24'};"></div>
             </div>
           </div>
         `;
+        btn.addEventListener('click', () => startCategorySession(catName, items));
+        grid.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // LOGIKA SESI GAME
+    // =========================================================================
+    function startCategorySession(title, items) {
+      let playable = state.reviewMode
+        ? [...items]
+        : items.filter(s => !state.completedIds.has(s.id));
+
+      if (playable.length === 0) {
+        if (!confirm(`Semua misi di "${title}" sudah selesai! 🏆\nMau main ulang dari awal untuk latihan?`)) return;
+        playable = [...items];
+      }
+
+      launchSession(title, playable, [...items]);
+    }
+
+    function startDailyMix() {
+      const pool = getFilteredScenarios();
+      let unplayed = pool.filter(s => !state.completedIds.has(s.id));
+      if (unplayed.length === 0) unplayed = [...pool];
+      const shuffled = [...unplayed].sort(() => Math.random() - 0.5).slice(0, 5);
+      launchSession('Daily Adventure Mix', shuffled, [...shuffled]);
+    }
+
+    function startPracticeWeak() {
+      const weak = state.scenarios.filter(s => state.needsPracticeIds.has(s.id) && !state.completedIds.has(s.id));
+      if (weak.length === 0) {
+        alert('Hebat! Tidak ada skenario yang perlu diulang saat ini.');
+        return;
+      }
+      launchSession('Practice Focus', weak, [...weak]);
+    }
+
+    function launchSession(sessionTitle, scenarioList, fullPool) {
+      state.sessionTitle = sessionTitle;
+      state.queue = scenarioList;
+      state.fullSessionPool = fullPool || [...scenarioList];
+      state.queueIndex = 0;
+      document.getElementById('game-category-badge').textContent = sessionTitle;
+      showScreen('game');
+      renderCurrentStage();
+    }
+
+    function renderCurrentStage() {
+      stopAudioAndMic();
+      const sc = state.queue[state.queueIndex];
+      state.attempts = 0;
+
+      const theme = THEME_MAP[sc.themeColor] || THEME_MAP.emerald;
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--game-bg', theme.bg);
+      rootStyle.setProperty('--game-card-bg', theme.card);
+      rootStyle.setProperty('--game-card-border', theme.border);
+
+      document.getElementById('game-stage-counter').textContent = `${state.queueIndex + 1} / ${state.queue.length}`;
+      document.getElementById('game-progress-bar').style.width = `${((state.queueIndex + 1) / state.queue.length) * 100}%`;
+      document.getElementById('game-method-label').textContent = sc.method;
+      document.getElementById('game-id-label').textContent = sc.id;
+      document.getElementById('game-level-label').textContent = sc.level;
+
+      const visualEl = document.getElementById('game-visual');
+      visualEl.textContent = sc.hiddenVisual;
+      visualEl.className = 'anim-float';
+      document.getElementById('game-star-burst').classList.add('hidden');
+
+      state.currentSpokenText = sc.promptText;
+      document.getElementById('game-prompt').textContent = sc.promptText;
+      document.getElementById('game-heard-badge').classList.add('hidden');
+
+      document.getElementById('action-speaking-area').classList.remove('hidden');
+      document.getElementById('scaffolding-controls').classList.add('hidden');
+      document.getElementById('btn-next-stage').classList.add('hidden');
+
+      document.getElementById('btn-prev-stage').disabled = state.queueIndex === 0;
+      resetMicButton();
+
+      setTimeout(() => speakText(sc.promptText), 200);
+    }
+
+    function resetMicButton() {
+      const sc = state.queue[state.queueIndex];
+      if (!sc) return;
+      const btn = document.getElementById('btn-mic');
+      btn.disabled = false;
+      btn.classList.remove('mic-listening');
+      btn.textContent = `🎤 Ucapkan: "${sc.hintWord}"`;
+    }
+
+    function handleChildSpeech(transcript) {
+      const sc = state.queue[state.queueIndex];
+      state.attempts += 1;
+      const isMatch = sc.keywords.some(kw => transcript.includes(kw));
+
+      if (isMatch) {
+        completeCurrentStage(transcript, false);
+      } else {
+        playTone('hint');
+        const heardBadge = document.getElementById('game-heard-badge');
+        heardBadge.textContent = `Terdengar: "${transcript}" — Yuk coba lagi!`;
+        heardBadge.classList.remove('hidden');
+
+        const hintMessage = sc.scaffoldingHint || `Almost! Let us say: ${sc.hintWord}`;
+        state.currentSpokenText = hintMessage;
+        document.getElementById('game-prompt').textContent = hintMessage;
+        document.getElementById('scaffolding-controls').classList.remove('hidden');
+
+        resetMicButton();
+        speakText(hintMessage);
+      }
+    }
+
+    function completeCurrentStage(spokenTranscript, isParentOverride) {
+      const sc = state.queue[state.queueIndex];
+      playTone('success');
+
+      const isMastered = state.attempts <= 1 && !isParentOverride;
+      const status = isMastered ? 'Mastered' : 'Completed';
+      const score = isMastered ? 100 : 85;
+
+      const visualEl = document.getElementById('game-visual');
+      visualEl.textContent = sc.revealedVisual;
+      visualEl.className = 'anim-pop';
+
+      const starBurst = document.getElementById('game-star-burst');
+      starBurst.textContent = `+${score} ⭐`;
+      starBurst.classList.remove('hidden');
+
+      state.currentSpokenText = sc.successResponse;
+      document.getElementById('game-prompt').textContent = sc.successResponse;
+      const heardEl = document.getElementById('game-heard-badge');
+      heardEl.textContent = isParentOverride
+        ? '✅ Dikonfirmasi Orang Tua'
+        : `🎉 Hebat! Kamu bilang: "${spokenTranscript}"`;
+      heardEl.classList.remove('hidden');
+
+      document.getElementById('action-speaking-area').classList.add('hidden');
+      const nextBtn = document.getElementById('btn-next-stage');
+      nextBtn.classList.remove('hidden');
+      nextBtn.textContent = state.queueIndex < state.queue.length - 1
+        ? 'Lanjut Misi Berikutnya ➡️'
+        : 'Selesai & Ambil Piala 🏆';
+
+      speakText(sc.successResponse);
+
+      logProgressToCloud(
+        sc, status, Math.max(1, state.attempts), score, spokenTranscript,
+        isParentOverride ? 'Parent override' : ''
+      );
+    }
+
+    function goToNextStage() {
+      stopAudioAndMic();
+      if (state.queueIndex < state.queue.length - 1) {
+        state.queueIndex += 1;
+        renderCurrentStage();
+      } else {
+        playTone('success');
+        document.getElementById('modal-complete').classList.remove('hidden');
+        speakText('Hooray! You finished all missions! You are an English superstar!');
+      }
+    }
+
+    function goToPrevStage() {
+      if (state.queueIndex <= 0) return;
+      state.queueIndex -= 1;
+      renderCurrentStage();
+    }
+
+    function restartCurrentSession() {
+      stopAudioAndMic();
+      if (state.queueIndex === 0 && state.fullSessionPool.length > state.queue.length) {
+        state.queue = [...state.fullSessionPool];
+      }
+      state.queueIndex = 0;
+      renderCurrentStage();
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('btn-start-app').addEventListener('click', () => {
+      if (state.autoFullscreen) toggleFullscreen(true);
+      playTone('mic');
+      speakText(`Welcome ${state.childName}! Pick an adventure!`);
+      showScreen('home');
+      renderHome();
+    });
+
+    document.getElementById('btn-fs-home').addEventListener('click', () => toggleFullscreen(false));
+    document.getElementById('btn-fs-game').addEventListener('click', () => toggleFullscreen(false));
+    document.getElementById('btn-daily-mix').addEventListener('click', startDailyMix);
+    document.getElementById('btn-practice-weak').addEventListener('click', startPracticeWeak);
+    document.getElementById('btn-sync-now').addEventListener('click', () => syncFromCloud(true));
+
+    document.querySelectorAll('.level-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedLevel = btn.dataset.level;
+        document.querySelectorAll('.level-pill').forEach(b => {
+          b.classList.toggle('active', b.dataset.level === state.selectedLevel);
+        });
+        renderHome();
+      });
+    });
+
+    document.getElementById('btn-back-home').addEventListener('click', () => {
+      showScreen('home');
+      renderHome();
+    });
+
+    document.getElementById('btn-repeat-audio').addEventListener('click', () => {
+      speakText(state.currentSpokenText);
+    });
+
+    document.getElementById('btn-mic').addEventListener('click', () => {
+      if (!recognition) {
+        alert('Browser ini belum mendukung mikrofon. Buka di Google Chrome ya!');
+        return;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      playTone('mic');
+
+      try {
+        state.isListening = true;
+        state.suppressRecogError = false;
+        const btn = document.getElementById('btn-mic');
+        btn.disabled = true;
+        btn.classList.add('mic-listening');
+        btn.textContent = '🎙️ Mendengarkan... Bicara sekarang!';
+        recognition.start();
+      } catch (_) {
+        state.isListening = false;
+        resetMicButton();
+      }
+    });
+
+    document.getElementById('btn-skip-practice').addEventListener('click', () => {
+      const sc = state.queue[state.queueIndex];
+      logProgressToCloud(sc, 'Needs Practice', state.attempts, 50, '-', 'Skipped for later practice');
+      goToNextStage();
+    });
+
+    document.getElementById('btn-parent-pass').addEventListener('click', () => {
+      const sc = state.queue[state.queueIndex];
+      completeCurrentStage(sc.hintWord, true);
+    });
+
+    document.getElementById('btn-next-stage').addEventListener('click', goToNextStage);
+    document.getElementById('btn-prev-stage').addEventListener('click', goToPrevStage);
+    document.getElementById('btn-restart-session').addEventListener('click', restartCurrentSession);
+
+    document.getElementById('btn-complete-restart').addEventListener('click', () => {
+      document.getElementById('modal-complete').classList.add('hidden');
+      state.queue = [...state.fullSessionPool];
+      state.queueIndex = 0;
+      renderCurrentStage();
+    });
+
+    document.getElementById('btn-complete-home').addEventListener('click', () => {
+      document.getElementById('modal-complete').classList.add('hidden');
+      showScreen('home');
+      renderHome();
+    });
+
+    // Parent Settings
+    function openSettings() {
+      document.getElementById('input-child-name').value = state.childName;
+      document.getElementById('input-api-url').value = state.apiUrl;
+      document.getElementById('input-auto-fs').checked = state.autoFullscreen;
+      document.getElementById('input-review-mode').checked = state.reviewMode;
+      document.getElementById('modal-settings').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+    document.getElementById('btn-open-settings-splash').addEventListener('click', openSettings);
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.add('hidden');
+    });
+
+    document.getElementById('btn-save-settings').addEventListener('click', async () => {
+      state.childName = document.getElementById('input-child-name').value.trim() || 'Little Explorer';
+      state.apiUrl = document.getElementById('input-api-url').value.trim() || DEFAULT_API_URL;
+      state.autoFullscreen = document.getElementById('input-auto-fs').checked;
+      state.reviewMode = document.getElementById('input-review-mode').checked;
+
+      localStorage.setItem('ea_child_name', state.childName);
+      localStorage.setItem('ea_api_url', state.apiUrl);
+      localStorage.setItem('ea_auto_fs', String(state.autoFullscreen));
+      localStorage.setItem('ea_review_mode', String(state.reviewMode));
+
+      document.getElementById('modal-settings').classList.add('hidden');
+      await syncFromCloud(true);
+    });
+
+    document.getElementById('btn-reset-progress').addEventListener('click', async () => {
+      if (!confirm('Yakin ingin menghapus semua progres dan mulai dari 0?')) return;
+      state.completedIds.clear();
+      state.needsPracticeIds.clear();
+      state.totalScore = 0;
+      saveLocalCache();
+
+      if (state.apiUrl) {
+        try {
+          await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'reset_progress' })
+          });
+        } catch (_) {}
+      }
+
+      document.getElementById('modal-settings').classList.add('hidden');
+      renderHome();
+      alert('Progres berhasil direset!');
+    });
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+
+    // Langsung render dari cache & sync diam-diam di background
+    renderHome();
+    syncFromCloud(false);
+  </script>
+</body>
+</html>
